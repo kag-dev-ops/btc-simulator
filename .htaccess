@@ -1,0 +1,48 @@
+# SeedSigner web simulator
+# -------------------------
+# 1) ESM + WASM MIME types, cross-origin isolation (SharedArrayBuffer needs
+#    COOP/COEP).
+AddType application/javascript .mjs
+AddType application/wasm .wasm
+
+<IfModule mod_headers.c>
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Embedder-Policy "require-corp"
+  <FilesMatch "\.(wasm|mjs|js|zip)$">
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+  </FilesMatch>
+</IfModule>
+
+# 2) Long-lived immutable cache for versioned static assets.
+#    - pyodide.* / *.whl / pyodide-lock.json: change only on Pyodide upgrade.
+#    - firmware.<hash>.zip: content hash in the filename, safe to cache forever.
+#    - main.js / simulator-worker.js: loaded with a ?v= query string that is
+#      bumped on every deploy (see index.html), so immutable is safe.
+#    index.html itself is never cached long: it carries the version query
+#    strings, so updates propagate immediately.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(wasm|whl|mjs|json|zip)$">
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "^main\.js$">
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "^simulator-worker\.js$">
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <Files "index.html">
+    Header always set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+
+# 3) Compression for text assets (pyodide.asm.mjs is 1.25MB uncompressed).
+#    If the server ignores these (e.g. LiteSpeed with server-level control),
+#    enable compression in cPanel -> "Optimize Website" instead.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/javascript application/json \
+    text/html text/css text/plain
+</IfModule>
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS application/javascript application/json \
+    text/html text/css text/plain
+</IfModule>

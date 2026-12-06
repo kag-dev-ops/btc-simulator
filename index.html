@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeedSigner 웹 시뮬레이터 (연습용 PoC)</title>
+<style>
+  :root { --orange: #f7931a; --deep: #e8820c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f4f5; color: #1c1c1e;
+         font-family: -apple-system, "Noto Sans KR", sans-serif; }
+  header { max-width: 900px; margin: 0 auto; padding: 24px 16px 8px; }
+  h1 { font-size: 22px; margin: 0 0 10px; display: flex; align-items: center;
+       gap: 8px; flex-wrap: wrap; }
+  h1 .tag { font-size: 12px; color: var(--orange); border: 1px solid var(--orange);
+            border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+  h1 .ver { font-size: 11px; background: #1c1c1e; color: #f4f4f5;
+            border-radius: 999px; padding: 3px 10px; font-weight: 600; }
+  h1 .rel { font-size: 12px; color: #c2410c; }
+  #ver-latest { font-size: 11px; border-radius: 999px; padding: 3px 10px;
+                font-weight: 600; text-decoration: none; }
+  #ver-latest.ver-ok { background: #dcfce7; color: #166534; }
+  #ver-latest.ver-old { background: #fef3c7; color: #92400e; }
+  .warning { background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px;
+             padding: 12px 16px; font-size: 14px; line-height: 1.6; color: #7c2d12; }
+  .warning strong { color: #c2410c; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px;
+         display: flex; gap: 24px; flex-wrap: wrap; justify-content: center;
+         align-items: flex-start; }
+  /* ---- device: orange SeedSigner-style case, 3 equal columns ---- */
+  .device { background-color: #f97316;
+            background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.045) 0 2px, transparent 2px 5px);
+            border-radius: 26px; padding: 28px 14px;
+            display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center;
+            box-shadow: 0 14px 34px rgba(0,0,0,.20),
+                        inset 0 2px 3px rgba(255,255,255,.4),
+                        inset 0 -4px 8px rgba(0,0,0,.18);
+            position: relative; }
+  .joy { width: 136px; height: 136px; border-radius: 50%;
+         background: radial-gradient(circle at 35% 30%, #fafafa, #d9d9de);
+         position: relative; justify-self: center;
+         box-shadow: 0 5px 12px rgba(0,0,0,.35), inset 0 -4px 8px rgba(0,0,0,.18);
+         touch-action: none; }
+  .joy button { position: absolute; background: transparent; border: none;
+                cursor: pointer; color: #71717a; font-size: 17px; padding: 8px;
+                font-family: inherit; touch-action: none; user-select: none; }
+  .joy button:active, .joy button.held { color: var(--deep); }
+  .joy .up { top: 4px; left: 50%; transform: translateX(-50%); }
+  .joy .down { bottom: 4px; left: 50%; transform: translateX(-50%); }
+  .joy .left { left: 6px; top: 50%; transform: translateY(-50%); }
+  .joy .right { right: 6px; top: 50%; transform: translateY(-50%); }
+  .joy .press { top: 50%; left: 50%; transform: translate(-50%,-50%);
+                width: 46px; height: 46px; border-radius: 50%;
+                background: radial-gradient(circle at 35% 30%, #e4e4e7, #c9c9cf);
+                box-shadow: inset 0 2px 4px rgba(0,0,0,.2); }
+  .joy .press:active, .joy .press.held { background: var(--orange); }
+  .screen-wrap { justify-self: center; background: #0b0b0d; border-radius: 14px;
+                 padding: 12px; position: relative;
+                 box-shadow: inset 0 0 0 2px #333338, 0 3px 10px rgba(0,0,0,.45); }
+  #screen { width: 360px; height: 360px; max-width: 62vw; max-height: 62vw;
+            image-rendering: pixelated; background: #000; border-radius: 6px;
+            display: block; cursor: pointer; touch-action: manipulation; }
+  #boot-overlay { position: absolute; top: 12px; left: 12px;
+                  width: 360px; height: 360px; max-width: 62vw; max-height: 62vw;
+                  display: flex; align-items: center; justify-content: center;
+                  background: rgba(0,0,0,.78); border-radius: 6px;
+                  font-size: 14px; color: #d4d4d8; text-align: center;
+                  padding: 0 24px; }
+  /* The hidden attribute must win over `display: flex` above (author CSS
+     beats the UA stylesheet's [hidden] rule), otherwise the boot overlay
+     never disappears even after the firmware signals READY. */
+  #boot-overlay[hidden] { display: none; }
+  /* --- Camera viewfinder overlay -------------------------------------- */
+  #cam-overlay { position: fixed; inset: 0; z-index: 60;
+                 display: flex; align-items: center; justify-content: center;
+                 background: rgba(0,0,0,.74); }
+  #cam-overlay[hidden] { display: none; }
+  .cam-box { background: #fff; border-radius: 14px; padding: 18px;
+             width: min(540px, 94vw); text-align: center; color: #111; }
+  #cam-video { width: 100%; aspect-ratio: 4/3; border-radius: 10px;
+               background: #000; object-fit: cover; }
+  #cam-status { margin: 12px 0 4px; font-weight: 700; font-size: 16px; }
+  .cam-privacy { font-size: 12px; color: #666; margin-bottom: 12px; }
+  #cam-cancel { padding: 9px 34px; font-size: 15px; border-radius: 10px;
+                border: 1px solid #d4d4d8; background: #f4f4f5; cursor: pointer; }
+  .pills { display: flex; flex-direction: column; gap: 40px; justify-self: center; }
+  .pills .dbtn { width: 96px; height: 48px; border-radius: 12px;
+                 background: linear-gradient(#ffffff, #e2e2e6);
+                 border: 1px solid #d4d4d8; cursor: pointer;
+                 box-shadow: 0 4px 8px rgba(0,0,0,.28), inset 0 1px 2px #fff;
+                 font-family: inherit; font-size: 16px; color: #52525b;
+                 touch-action: none; user-select: none; }
+  .pills .dbtn:active, .pills .dbtn.held { transform: translateY(2px);
+                 box-shadow: 0 1px 3px rgba(0,0,0,.3); background: var(--orange);
+                 color: #fff; border-color: var(--orange); }
+  .below { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+  #dice-hint { font-size: 13px; color: #52525b; border: 1px dashed #d4d4d8;
+               border-radius: 10px; padding: 10px 14px; text-align: center;
+               line-height: 1.8; background: #fff; margin-bottom: 8px; }
+  #dice-hint.active { border-color: var(--orange); color: #9a3412;
+                      box-shadow: 0 0 0 1px var(--orange); }
+  #dice-hint b, #dice-hint kbd { color: #c2410c; }
+  #dice-hint kbd, .side kbd { background: #f4f4f5; border: 1px solid #d4d4d8;
+              border-bottom-width: 2px; border-radius: 4px; padding: 0 6px;
+              font-size: 12px; font-family: inherit; }
+  #status { font-size: 12px; color: #8e8e93; text-align: center; }
+  .side { background: #fff; border: 1px solid #e4e4e7; border-radius: 16px;
+          padding: 20px 22px; font-size: 13.5px; line-height: 1.8;
+          color: #52525b; margin-bottom: 12px; }
+  .side h2 { font-size: 15px; color: #c2410c; margin: 0 0 8px; }
+  #fatal { max-width: 900px; margin: 12px auto; padding: 12px 16px;
+           background: #fef2f2; border: 1px solid #e5484d; border-radius: 10px;
+           font-size: 14px; color: #991b1b; }
+  footer { max-width: 900px; margin: 24px auto 40px; padding: 0 16px;
+           font-size: 12px; color: #8e8e93; line-height: 1.8; }
+  footer a { color: #71717a; }
+  @media (max-width: 640px) {
+    .device { grid-template-columns: 1fr; gap: 20px; }
+    #screen, #boot-overlay { width: 300px; height: 300px; }
+    .pills { flex-direction: row; gap: 18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>SeedSigner 웹 시뮬레이터 <span class="tag">연습용 PoC</span>
+    <span class="ver">펌웨어 v0.8.7</span>
+    <a id="ver-latest" hidden></a>
+    <a class="rel" href="https://github.com/SeedSigner/seedsigner/releases" target="_blank" rel="noopener">최신 릴리스 확인</a>
+  </h1>
+  <div class="warning"><strong>연습 전용 경고:</strong> 이 브라우저는 안전한 지갑이 아닙니다.
+    여기에 입력한 시드는 공개된 것으로 취급하세요. 실제 자금용 시드는 절대 입력하지 마세요.</div>
+</header>
+
+<div id="fatal" hidden></div>
+
+<main>
+  <div>
+    <div class="device">
+      <div class="joy" aria-label="조이스틱">
+        <button class="up" data-pin="0" aria-label="위">▲</button>
+        <button class="down" data-pin="1" aria-label="아래">▼</button>
+        <button class="left" data-pin="2" aria-label="왼쪽">◀</button>
+        <button class="right" data-pin="3" aria-label="오른쪽">▶</button>
+        <button class="press" data-pin="4" aria-label="누름"></button>
+      </div>
+      <div class="screen-wrap">
+        <canvas id="screen" width="240" height="240" title="화면을 직접 클릭해도 조작됩니다"></canvas>
+        <div id="boot-overlay">펌웨어 부팅 중… (Pyodide 로딩에 수십 초 걸릴 수 있습니다)</div>
+      </div>
+      <div class="pills">
+        <button class="dbtn" data-pin="5" aria-label="버튼 1">1</button>
+        <button class="dbtn" data-pin="6" aria-label="버튼 2">2</button>
+        <button class="dbtn" data-pin="7" aria-label="버튼 3">3</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="below">
+  <div class="side">
+    <h2>사용 방법</h2>
+    <p><b>화면 직접 클릭:</b> 메뉴 항목을 마우스로 직접 누르면 그 항목으로 이동·선택됩니다. 실제 터치스크린처럼 쓰세요.</p>
+    <p><b>조이스틱:</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동, <kbd>Enter</kbd> 또는 가운데 버튼으로 선택. 조이스틱을 마우스로 눌러도 됩니다.</p>
+    <p><b>주사위 입력</b>(Tools → Dice Rolls): PC 키보드 <kbd>1</kbd>~<kbd>6</kbd>을 누르면 해당 눈이 바로 입력됩니다. <kbd>Backspace</kbd>로 마지막 입력을 취소할 수 있습니다. 주사위 눈·지우개 버튼을 마우스로 직접 눌러도 됩니다.</p>
+    <p><b>카메라:</b> 맥북/PC 웹캠으로 QR 스캔과 사진 촬영(이미지 엔트로피)이 모두 동작합니다. 처음 사용할 때 브라우저의 카메라 권한을 허용해 주세요. 영상은 이 브라우저에서만 처리되며 서버로 전송되지 않습니다.</p>
+    <p>로컬에서 실행하세요: <kbd>python3 web/serve.py</kbd> → http://localhost:8777/</p>
+  </div>
+  <div id="dice-hint">
+    <b>주사위 입력 중에는 키보드 1~6으로 바로 입력할 수 있습니다</b><br>
+    <kbd>Backspace</kbd> = 마지막 입력 1개 취소
+  </div>
+  <div id="status">초기화 중…</div>
+</div>
+
+<footer>
+  이 시뮬레이터는 <a href="https://github.com/SeedSigner/seedsigner" target="_blank" rel="noopener">SeedSigner</a>
+  (MIT License, © SeedSigner Project) 펌웨어 <b>릴리스 0.8.7</b>을 브라우저(Pyodide)에서 실행합니다.
+  펌웨어 로직은 그대로 실행되며, 디스플레이 드라이버·GPIO 입력·카메라는 웹용 shim으로 연결했습니다.
+  QR 스캔과 사진 촬영(이미지 엔트로피)은 브라우저 카메라(맥북/PC 웹캠)로 동작합니다. 카메라 영상은 이 브라우저에서만
+  처리되며 서버로 전송되지 않습니다.
+  MIT 라이선스 전문은 <a href="https://github.com/SeedSigner/seedsigner/blob/main/LICENSE.md" target="_blank" rel="noopener">upstream 저장소</a>에서 확인할 수 있습니다.
+</footer>
+
+<!-- Camera viewfinder overlay (hidden until the firmware requests a scan) -->
+<div id="cam-overlay" hidden>
+  <div class="cam-box">
+    <video id="cam-video" playsinline muted autoplay></video>
+    <div id="cam-status">QR 코드를 카메라에 보여주세요</div>
+    <div class="cam-privacy">카메라 영상은 이 브라우저에서만 처리되며 서버로 전송되지 않습니다.</div>
+    <button id="cam-cancel">취소</button>
+  </div>
+</div>
+
+<script src="jsqr.min.js"></script>
+<script src="main.js?v=202610151055"></script>
+</body>
+</html>
