@@ -34,10 +34,10 @@ async function boot(sab, scanBuf, imgBuf) {
     await pyodide.loadPackage(["Pillow"]); // numpy is unused by the firmware
 
     log("펌웨어 압축 해제 중…");
-    // firmware.c5bf2f78fc5a.zip is replaced with the content-hashed filename
+    // firmware.ce49bc2f6007.zip is replaced with the content-hashed filename
     // (firmware.<sha256>.zip) at package build time, so the file can be
     // served with an immutable long cache.
-    const buf = await (await fetch("firmware.c5bf2f78fc5a.zip")).arrayBuffer();
+    const buf = await (await fetch("firmware.ce49bc2f6007.zip")).arrayBuffer();
     pyodide.runPython("import os; os.chdir('/')"); // unpackArchive extracts to cwd
     pyodide.unpackArchive(buf, "zip"); // -> /ss, /pylib, /LICENSE.md
 

@@ -30,7 +30,7 @@ Apache/LiteSpeed에 올릴 경우 루트의 `.htaccess`가 MIME 타입, COOP/COE
 | `index.html` | 시뮬레이터 페이지 (기기 화면 + 버튼 UI) |
 | `main.js` | 페이지 ↔ 워커 연결, 입력 전달 |
 | `simulator-worker.js` | Pyodide 부팅, 펌웨어 실행 |
-| `firmware.c5bf2f78fc5a.zip` | SeedSigner v0.8.8 + 웹용 shim |
+| `firmware.ce49bc2f6007.zip` | SeedSigner v0.8.8 + 웹용 shim |
 | `vendor/pyodide/` | Pyodide 런타임 (wasm, 표준 라이브러리) |
 | `jsqr.min.js` | QR 코드 인식 |
 | `serve.py` | 로컬 개발 서버 |

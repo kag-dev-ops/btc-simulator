@@ -62,7 +62,7 @@ if (!window.crossOriginIsolated) {
 
   // Pyodide >=0.28 refuses classic workers ("Classic web workers are not
   // supported"), so main.js creates this worker with { type: "module" }.
-  const worker = new Worker("simulator-worker.js?v=202612130730", { type: "module" });
+  const worker = new Worker("simulator-worker.js?v=202612130736", { type: "module" });
   worker.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === "frame") {
