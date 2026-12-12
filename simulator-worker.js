@@ -1,7 +1,7 @@
 /**
  * simulator-worker.js — Pyodide worker for the SeedSigner web simulator.
  *
- * Runs the real SeedSigner firmware (tag 0.8.7) under Pyodide. The firmware's
+ * Runs the real SeedSigner firmware (tag 0.8.8) under Pyodide. The firmware's
  * main loop blocks this worker thread forever by design, so ALL input flows
  * through the SharedArrayBuffer created by the UI thread (see webshim/
  * web_transport.py for the layout). Frames are posted back as RGBA buffers.
@@ -34,10 +34,10 @@ async function boot(sab, scanBuf, imgBuf) {
     await pyodide.loadPackage(["Pillow"]); // numpy is unused by the firmware
 
     log("펌웨어 압축 해제 중…");
-    // firmware.f242aeaa5e1b.zip is replaced with the content-hashed filename
+    // firmware.c5bf2f78fc5a.zip is replaced with the content-hashed filename
     // (firmware.<sha256>.zip) at package build time, so the file can be
     // served with an immutable long cache.
-    const buf = await (await fetch("firmware.f242aeaa5e1b.zip")).arrayBuffer();
+    const buf = await (await fetch("firmware.c5bf2f78fc5a.zip")).arrayBuffer();
     pyodide.runPython("import os; os.chdir('/')"); // unpackArchive extracts to cwd
     pyodide.unpackArchive(buf, "zip"); // -> /ss, /pylib, /LICENSE.md
 

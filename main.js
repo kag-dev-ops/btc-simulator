@@ -30,8 +30,8 @@ const SCAN_IDLE = 0, SCAN_REQUESTED = 1, SCAN_PART_READY = 2,
 const IMG_IDLE = 0, IMG_FRAME_REQUESTED = 1, IMG_FRAME_READY = 2,
       IMG_STILL_REQUESTED = 3, IMG_STILL_READY = 4, IMG_FAILED = 5;
 
-// Firmware release this simulator build runs (must match controller.VERSION).
-const FIRMWARE_VERSION = "0.8.7";
+// Firmware release this simulator build runs (must match webshim/bootstrap.py).
+const FIRMWARE_VERSION = "0.8.8";
 
 const statusEl = document.getElementById("status");
 const bootEl = document.getElementById("boot-overlay");
@@ -62,7 +62,7 @@ if (!window.crossOriginIsolated) {
 
   // Pyodide >=0.28 refuses classic workers ("Classic web workers are not
   // supported"), so main.js creates this worker with { type: "module" }.
-  const worker = new Worker("simulator-worker.js?v=202610151055", { type: "module" });
+  const worker = new Worker("simulator-worker.js?v=202612130730", { type: "module" });
   worker.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === "frame") {
@@ -289,7 +289,14 @@ if (!window.crossOriginIsolated) {
     else if ((ic === IMG_FRAME_REQUESTED || ic === IMG_STILL_REQUESTED) && camMode !== "stream") ensureCamera("stream");
     else if (camMode === "scan" && sc !== SCAN_REQUESTED && sc !== SCAN_PART_READY) stopCam();
     else if (camMode === "stream" && ic === IMG_IDLE) stopCam();
+  }, 200);
+
+  // Frames/stills are served on their own faster timer: since 0.8.8 image
+  // entropy needs 50 distinct preview frames before the final capture, which
+  // would take 10+ seconds at the 200ms flag-poll rate.
+  setInterval(() => {
     if (camMode === "stream") {
+      const ic = Atomics.load(view, IMG_STATE);
       if (ic === IMG_FRAME_REQUESTED) {
         if (NO_CAMERA) camFailImg();
         else if (!serveFrame()) Atomics.store(view, IMG_STATE, IMG_FAILED);
@@ -298,7 +305,7 @@ if (!window.crossOriginIsolated) {
         else if (!serveStill()) Atomics.store(view, IMG_STATE, IMG_FAILED);
       }
     }
-  }, 200);
+  }, 50);
 
   // --- Touchscreen-style screen clicks -----------------------------------
   // Clicking the LCD itself navigates to the clicked menu item: the worker
@@ -317,8 +324,23 @@ if (!window.crossOriginIsolated) {
   // --- Device buttons (pointer) ------------------------------------------
   document.querySelectorAll("[data-pin]").forEach((el) => {
     const idx = Number(el.dataset.pin);
-    const down = (ev) => { ev.preventDefault(); view[idx] = 1; el.classList.add("held"); };
-    const up = () => { view[idx] = 0; el.classList.remove("held"); };
+    // Hold each press for at least MIN_HOLD_MS: a trackpad tap releases almost
+    // instantly, and screens that wait on a camera frame between pin polls
+    // (image entropy preview) would miss it.
+    const MIN_HOLD_MS = 150;
+    let pressedAt = 0, releaseTimer = 0;
+    const down = (ev) => {
+      ev.preventDefault();
+      clearTimeout(releaseTimer);
+      pressedAt = Date.now();
+      view[idx] = 1;
+      el.classList.add("held");
+    };
+    const up = () => {
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(() => { view[idx] = 0; el.classList.remove("held"); },
+        Math.max(0, MIN_HOLD_MS - (Date.now() - pressedAt)));
+    };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointerleave", up);
